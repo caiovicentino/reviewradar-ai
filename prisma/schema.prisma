@@ -1,0 +1,102 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(uuid())
+  stackId   String   @unique
+  email     String   @unique
+  name      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  locations Location[]
+  brandVoice BrandVoice?
+}
+
+model Location {
+  id          String   @id @default(uuid())
+  userId      String
+  name        String
+  address     String?
+  googlePlaceId String?
+  yelpId      String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reviews Review[]
+  
+  @@index([userId])
+}
+
+model Review {
+  id            String   @id @default(uuid())
+  locationId    String
+  platform      Platform
+  externalId    String?
+  authorName    String
+  authorAvatar  String?
+  rating        Int      // 1-5 stars
+  content       String   @db.Text
+  publishedAt   DateTime
+  sentiment     Sentiment @default(NEUTRAL)
+  sentimentScore Float?   // -1 to 1
+  responded     Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  location  Location   @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  responses Response[]
+  
+  @@unique([platform, externalId])
+  @@index([locationId])
+  @@index([platform])
+  @@index([sentiment])
+}
+
+model Response {
+  id        String   @id @default(uuid())
+  reviewId  String
+  content   String   @db.Text
+  aiGenerated Boolean @default(true)
+  published Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  review Review @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  
+  @@index([reviewId])
+}
+
+model BrandVoice {
+  id          String   @id @default(uuid())
+  userId      String   @unique
+  tone        String   @default("professional and friendly")
+  keywords    String[] // Words to include
+  avoidWords  String[] // Words to avoid
+  signature   String?  // e.g., "Best regards, The Team"
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+enum Platform {
+  GOOGLE
+  YELP
+  TRIPADVISOR
+  FACEBOOK
+  OTHER
+}
+
+enum Sentiment {
+  POSITIVE
+  NEUTRAL
+  NEGATIVE
+}
